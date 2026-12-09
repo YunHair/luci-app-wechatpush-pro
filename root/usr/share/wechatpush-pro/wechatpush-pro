@@ -2039,21 +2039,23 @@ up() {
 		# up
 		else
 			# 读取该设备的历史累计流量（usage.db 由当前流量源 ctstat / wrtbwmon 生成）
-			# 必须在下方 usage down 剔除该设备 usage.db 行之前读取，否则数据已被删除
-			local hist_total hist_in hist_out hist_has_direction
-			read -r hist_total hist_in hist_out hist_has_direction <<<"$(get_usage_stats "$mac")" 2>/dev/null
+			# wrtbwmon 模式下必须在下方 usage down 剔除该设备行之前读取，否则数据已被删除
+			# 通知里只展示总量，不再在括号内展开下载/上传明细
+			local hist_total
+			hist_total=$(get_usage_stats "$mac" 2>/dev/null | awk '{print $1}')
 			local hist_traffic_line=""
 			if [ -n "$hist_total" ] && [ "$hist_total" -gt 0 ] 2>/dev/null; then
 				local hist_total_h=$(bytes_for_humans "$hist_total")
-				local hist_detail=""
-				if [ "$hist_has_direction" = "1" ] && [ -n "$hist_in" ] && [ -n "$hist_out" ]; then
-					hist_detail=" ($(translate "Download Traffic:")${str_space}$(bytes_for_humans "$hist_in"), $(translate "Upload Traffic:")${str_space}$(bytes_for_humans "$hist_out"))"
-				fi
-				hist_traffic_line="${str_linefeed}${str_tab} - $(translate "Total Traffic:")${str_space}${str_space}${str_space}${str_space}${hist_total_h}${hist_detail}"
+				hist_traffic_line="${str_linefeed}${str_tab} - $(translate "Total Traffic:")${str_space}${str_space}${str_space}${str_space}${hist_total_h}"
 			fi
 
 			# 剔除（重置）流量数据
-			usage down ${ip}
+			# ctstat 记录的是守护进程启动以来的累计历史值，删除该行会让同一推送周期内的
+			# 设备列表显示 0，且下一次 usage update 又会把历史值写回，故 ctstat 模式不剔除；
+			# wrtbwmon 模式保留原有重置语义，设备重连后重新计数。
+			if [ "$traffic_backend" != "ctstat" ]; then
+				usage down ${ip}
+			fi
 			# 删除当前 IP 对应的键值，重新写入，否则要启用 unique_by(.ip) 去重
 			jq --arg ip "$ip" 'del(.devices[] | select(.ip == $ip))' "$devices_json" >"$tmp_devices_json" && mv "$tmp_devices_json" "$devices_json"
 			local name=$(getname "$ip" "$mac")
