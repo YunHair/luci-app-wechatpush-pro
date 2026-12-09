@@ -2038,6 +2038,20 @@ up() {
 			jq --arg ip "$ip" --arg mac "$mac" '.devices |= map(if .ip == $ip then .mac = $mac | .status = "online" else . end)' "$devices_json" >"$tmp_devices_json" && mv "$tmp_devices_json" "$devices_json"
 		# up
 		else
+			# 读取该设备的历史累计流量（usage.db 由当前流量源 ctstat / wrtbwmon 生成）
+			# 必须在下方 usage down 剔除该设备 usage.db 行之前读取，否则数据已被删除
+			local hist_total hist_in hist_out hist_has_direction
+			read -r hist_total hist_in hist_out hist_has_direction <<<"$(get_usage_stats "$mac")" 2>/dev/null
+			local hist_traffic_line=""
+			if [ -n "$hist_total" ] && [ "$hist_total" -gt 0 ] 2>/dev/null; then
+				local hist_total_h=$(bytes_for_humans "$hist_total")
+				local hist_detail=""
+				if [ "$hist_has_direction" = "1" ] && [ -n "$hist_in" ] && [ -n "$hist_out" ]; then
+					hist_detail=" ($(translate "Download Traffic:")${str_space}$(bytes_for_humans "$hist_in"), $(translate "Upload Traffic:")${str_space}$(bytes_for_humans "$hist_out"))"
+				fi
+				hist_traffic_line="${str_linefeed}${str_tab} - $(translate "Total Traffic:")${str_space}${str_space}${str_space}${str_space}${hist_total_h}${hist_detail}"
+			fi
+
 			# 剔除（重置）流量数据
 			usage down ${ip}
 			# 删除当前 IP 对应的键值，重新写入，否则要启用 unique_by(.ip) 去重
@@ -2081,7 +2095,7 @@ ${str_splitline}\
 ${content_title}\
 ${str_linefeed}${str_tab} - $(translate "Client Name:")${str_space}${str_space}${str_space}${str_space}${str_space}${name}\
 ${str_linefeed}${str_tab} - $(translate "Client IP:")${str_space}${str_space}${str_space}${str_space}${ip}\
-${str_linefeed}${str_tab} - $(translate "Client MAC:")${str_space}${str_space}${str_space}${str_space}${mac}\
+${str_linefeed}${str_tab} - $(translate "Client MAC:")${str_space}${str_space}${str_space}${str_space}${mac}${hist_traffic_line}\
 ${str_linefeed}${str_tab} - $(translate "Network Interface:")${str_space}${str_space}${str_space}${str_space}${str_space}${interface}"
 
 			local up_dbm=$(get_signal_dbm "$mac")
