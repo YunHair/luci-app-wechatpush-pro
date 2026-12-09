@@ -29,22 +29,22 @@ Releases ship both package formats:
 
 | File | Target |
 | --- | --- |
-| `luci-app-wechatpush-pro_1.2.8-r1_all.ipk` | OpenWrt 19.07 – 24.10 (opkg) |
-| `luci-app-wechatpush-pro-1.2.8-r1.apk` | OpenWrt 25.12+ (apk) |
-| `luci-i18n-wechatpush-pro-zh-cn_1.2.8-r1_all.ipk` / `.apk` | Simplified Chinese translations |
-| `luci-i18n-wechatpush-pro-zh-tw_1.2.8-r1_all.ipk` / `.apk` | Traditional Chinese translations |
+| `luci-app-wechatpush-pro_1.2.9-r1_all.ipk` | OpenWrt 19.07 – 24.10 (opkg) |
+| `luci-app-wechatpush-pro-1.2.9-r1.apk` | OpenWrt 25.12+ (apk) |
+| `luci-i18n-wechatpush-pro-zh-cn_1.2.9-r1_all.ipk` / `.apk` | Simplified Chinese translations |
+| `luci-i18n-wechatpush-pro-zh-tw_1.2.9-r1_all.ipk` / `.apk` | Traditional Chinese translations |
 
 ```sh
 # opkg
 opkg update
-opkg install luci-app-wechatpush-pro_1.2.8-r1_all.ipk
-opkg install luci-i18n-wechatpush-pro-zh-cn_1.2.8-r1_all.ipk   # simplified, if needed
-opkg install luci-i18n-wechatpush-pro-zh-tw_1.2.8-r1_all.ipk   # traditional, if needed
+opkg install luci-app-wechatpush-pro_1.2.9-r1_all.ipk
+opkg install luci-i18n-wechatpush-pro-zh-cn_1.2.9-r1_all.ipk   # simplified, if needed
+opkg install luci-i18n-wechatpush-pro-zh-tw_1.2.9-r1_all.ipk   # traditional, if needed
 
 # apk
-apk add --allow-untrusted luci-app-wechatpush-pro-1.2.8-r1.apk
-apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-cn-1.2.8-r1.apk  # simplified, if needed
-apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-tw-1.2.8-r1.apk  # traditional, if needed
+apk add --allow-untrusted luci-app-wechatpush-pro-1.2.9-r1.apk
+apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-cn-1.2.9-r1.apk  # simplified, if needed
+apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-tw-1.2.9-r1.apk  # traditional, if needed
 ```
 
 Base dependencies: `iputils-arping`, `curl`, `jq`, `bash`, `luci-lua-runtime`.
@@ -81,12 +81,10 @@ Calls `luci.ctstat.get_stats` over ubus and reads cumulative per-client download
 - Requires `luci-app-ctstat` to be installed and running.
 - Works on conntrack / nftables, creates no iptables rules and coexists with firewall4.
 - The online clients table shows **total download**, **total upload** and **total traffic** (download + upload) per client. In the scheduled client list, **Total Traffic** is likewise the sum of the two.
-- Counters come from ctstat cumulative values. wechatpush-pro keeps an additional persistent local baseline: traffic is not zeroed when a client disconnects, continues on reconnect, and also survives a ctstat restart/reset instead of dropping to zero.
+- Counters come directly from ctstat cumulative values; what is shown follows ctstat exactly. A ctstat restart or reset starts counting over.
 - Clients without a known MAC are keyed by IP in ctstat. The plugin matches by both MAC and IP so the traffic columns are not lost.
 
 Source-specific setting: **ctstat RPC timeout (seconds)** (default 5, range 1–30). Increase it on slow routers. A failed call keeps the last successful snapshot instead of zeroing traffic.
-
-> Note: the traffic baseline is stored in `/usr/share/wechatpush-pro/usage_ctstat.db` (persistent; not lost with `/tmp` cleanup or firmware reboot). It is cleared together with the baseline only when "Reset Traffic Data Every Day at Midnight" is enabled.
 
 ### wrtbwmon (original behavior)
 

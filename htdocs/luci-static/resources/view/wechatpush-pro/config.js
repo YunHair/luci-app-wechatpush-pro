@@ -389,7 +389,7 @@ return view.extend({
 		o.value('ctstat', _('ctstat (nftables / conntrack, via ubus)'));
 		o.value('wrtbwmon', _('wrtbwmon (iptables)'));
 		o.default = 'ctstat';
-		o.description = _('Choose where per-client traffic statistics come from. ctstat reads cumulative download/upload per client from luci.ctstat over ubus and coexists with firewall4/nftables; wrtbwmon counts via iptables. With ctstat, traffic is kept across device disconnect/reconnect and ctstat restarts.');
+		o.description = _('Choose where per-client traffic statistics come from. ctstat reads cumulative download/upload per client from luci.ctstat over ubus and coexists with firewall4/nftables; wrtbwmon counts via iptables. Traffic shown follows ctstat exactly.');
 
 		o = s.taboption('basic', form.Value, 'ctstat_timeout', _('ctstat RPC timeout (seconds)'));
 		o.default = '5';

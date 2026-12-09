@@ -395,8 +395,8 @@ msgid "ctstat (nftables / conntrack, via ubus)"
 msgstr "ctstat（nftables / conntrack，通過 ubus）"
 
 #: traffic source option (ctstat support)
-msgid "Choose where per-client traffic statistics come from. ctstat reads cumulative download/upload per client from luci.ctstat over ubus and coexists with firewall4/nftables; wrtbwmon counts via iptables. With ctstat, traffic is kept across device disconnect/reconnect and ctstat restarts."
-msgstr "選擇每臺客戶端流量統計的數據來源。ctstat 通過 ubus 從 luci.ctstat 讀取每臺設備的累計下載/上傳流量，可與 firewall4/nftables 共存；設備斷線或 ctstat 重啓後流量不清零，重連後繼續累計；wrtbwmon 通過 iptables 計數。"
+msgid "Choose where per-client traffic statistics come from. ctstat reads cumulative download/upload per client from luci.ctstat over ubus and coexists with firewall4/nftables; wrtbwmon counts via iptables. Traffic shown follows ctstat exactly."
+msgstr "選擇每臺客戶端流量統計的數據來源。ctstat 通過 ubus 從 luci.ctstat 讀取每臺設備的累計下載/上傳流量，可與 firewall4/nftables 共存；wrtbwmon 通過 iptables 計數。顯示數據完全以 ctstat 為準。"
 
 #: ctstat timeout option
 msgid "ctstat RPC timeout (seconds)"

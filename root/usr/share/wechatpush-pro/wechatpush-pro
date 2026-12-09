@@ -298,7 +298,7 @@ cron() {
 	if [ -n "$reset_regularly" ] && [ "$reset_regularly" -eq "1" ]; then
 		(
 			crontab -l 2>/dev/null
-			echo "0 0 * * * rm -f ${dir}/usage.db /usr/share/wechatpush-pro/usage_ctstat.db >/dev/null 2>&1"
+			echo "0 0 * * * rm ${dir}/usage.db >/dev/null 2>&1"
 		) | crontab -
 		(
 			crontab -l 2>/dev/null
@@ -1098,15 +1098,10 @@ soc_temp() {
 	printf "%.1f" "$temperature"
 }
 
-# 流量数据
-# 从 ctstat (luci.ctstat.get_stats) 读取每台设备的累计（历史）流量，生成与 wrtbwmon usage.db 兼容的 CSV。
-# ctstat 的 devices 以 MAC（无 MAC 时为 IP）为键，in_bytes/out_bytes 是守护进程启动以来的累计值，
-# 这就是 ctstat 自身维护的历史累计数据，本插件直接读取，不再自行逐周期相减累加。
-# 1.2.8 起改为「本地持久化基线 + 合并写入」，解决断线/重启清零：
-#   - 设备断线（本次 ctstat 未返回）：从基线保留其流量，不清零、不删除；
-#   - ctstat 重启导致累计值归零：把上次快照并入基线后继续累加，数字不倒退；
-#   - 重连后继续在基线之上累加，断线前后显示连续。
-# 基线文件 /usr/share/wechatpush-pro/usage_ctstat.db 持久化，不随 /tmp 清理或固件重启丢失。
+# 从 ctstat (luci.ctstat.get_stats) 读取每客户端累计流量，生成与 wrtbwmon usage.db 兼容的 CSV。
+# ctstat 的 devices 是以 MAC（未知 MAC 时为 IP）为键的对象，字段 in_bytes=下载、out_bytes=上传，
+# 均为守护进程启动以来的累计值。这里按客户端写出 in/out，并令 total = in + out，
+# 使在线设备页与定时推送的设备列表口径一致。
 usage_ctstat_update() {
 	command -v ubus >/dev/null 2>&1 || return 1
 	command -v jq >/dev/null 2>&1 || return 1
@@ -1118,9 +1113,7 @@ usage_ctstat_update() {
 
 	local raw="${dir}/usage.db.raw.$$"
 	local tmp="${dir}/usage.db.ctstat.$$"
-	local base_db="/usr/share/wechatpush-pro/usage_ctstat.db"
-
-	# raw: key<TAB>ip<TAB>in<TAB>out（仅本次在线设备）
+	# raw: key<TAB>ip<TAB>in<TAB>out
 	if ! echo "$resp" | jq -r '
 		.devices | to_entries[] |
 		select((.key // "") != "") |
@@ -1133,65 +1126,30 @@ usage_ctstat_update() {
 		rm -f "$raw" "$tmp"
 		return 1
 	fi
-
-	# 基线表头：mac,bi,bo,li,lo,ip （bi/bo=已确认基线，li/lo=上次 ctstat 累计快照）
-	[ -s "$base_db" ] || echo 'mac,bi,bo,li,lo,ip' > "$base_db"
-	local newbase="${base_db}.new.$$"
+	[ -s "$raw" ] || { rm -f "$raw" "$tmp"; return 1; }
 
 	# 表头列序与 wrtbwmon 默认列号一致：in=4、out=5、total=6
 	echo 'no,ip,mac,in,out,total,used' > "$tmp"
-	awk -F',' -v out="$tmp" -v nb="$newbase" '
-		FNR==NR {
-			if ($1=="mac" || $0 ~ /^#/) next
-			k=tolower($1)
-			bi[k]=$2+0; bo[k]=$3+0; li[k]=$4+0; lo[k]=$5+0; ip[k]=$6
-			next
-		}
-		{
-			n=split($0, f, "\t")
-			if (n<4 || f[1]=="") next
-			k=tolower(f[1]); cin=f[3]+0; cout=f[4]+0
-			# 累计值变小 => ctstat 重启/归零，把上次快照并入基线
-			if (li[k] && cin < li[k]) { bi[k]+=li[k]; bo[k]+=lo[k] }
-			li[k]=cin; lo[k]=cout
-			if (f[2]!="") ip[k]=f[2]
-			fin[k]=bi[k]+cin; fout[k]=bo[k]+cout
-			seen[k]=1
-		}
-		END {
-			for (k in seen)
-				printf "%d,%s,%s,%.0f,%.0f,%.0f,0\n", ++n, (ip[k]!=""?ip[k]:k), k, fin[k], fout[k], fin[k]+fout[k] >> out
-			# 本次未出现的设备（断线）：保留基线值，不清零、不删除
-			for (k in li) {
-				if (k=="" || (k in seen)) continue
-				printf "%d,%s,%s,%.0f,%.0f,%.0f,0\n", ++n, (ip[k]!=""?ip[k]:k), k, bi[k]+li[k], bo[k]+lo[k], (bi[k]+li[k])+(bo[k]+lo[k]) >> out
-			}
-			# 写回基线（含断线设备，数值保持不变）
-			print "mac,bi,bo,li,lo,ip" > nb
-			for (k in li) {
-				if (k=="") continue
-				printf "%s,%.0f,%.0f,%.0f,%.0f,%s\n", k, bi[k], bo[k], li[k], lo[k], ip[k] >> nb
-			}
-		}
-	' "$base_db" "$raw"
+	awk -F'\t' -v out="$tmp" '{
+		total=$3+$4
+		printf "%d,%s,%s,%.0f,%.0f,%.0f,0\n", NR, $2, $1, $3, $4, total >> out
+	}' "$raw"
 	rm -f "$raw"
 
-	# 空数据不覆盖上一份，避免临时异常把界面流量清零
-	[ "$(grep -c "" "$tmp" 2>/dev/null || echo 0)" -gt 1 ] || { rm -f "$tmp" "$newbase"; return 1; }
-	mv -f "$newbase" "$base_db" 2>/dev/null || { rm -f "$tmp" "$newbase"; return 1; }
+	# 空数据不覆盖上一份，避免临时 RPC 抖动把界面流量清零
+	[ "$(grep -c "" "$tmp" 2>/dev/null || echo 0)" -gt 1 ] || { rm -f "$tmp"; return 1; }
 	mv -f "$tmp" "${dir}/usage.db" 2>/dev/null || { rm -f "$tmp"; return 1; }
 	return 0
 }
-
 
 usage() {
 	[ -z "$1" ] && return
 	# 更新
 	if [ $1 == "update" ]; then
-		# ctstat 后端：从 ubus luci.ctstat 拉取累计流量（含本地基线，断线不清零）
+		# ctstat 后端：从 ubus luci.ctstat 拉取累计流量（以 ctstat 显示为准）
 		if [ "$traffic_backend" = "ctstat" ]; then
 			usage_ctstat_update && return
-			# 显式选择 ctstat 时不回退到 wrtbwmon，避免两套口径混用
+			# 显式选择 ctstat 时不回退到其它后端，避免两套口径混用
 			return
 		fi
 		[ ! -f "/usr/sbin/wrtbwmon" ] && return

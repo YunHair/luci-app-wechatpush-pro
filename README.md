@@ -29,22 +29,22 @@ Release 同时提供两种包格式：
 
 | 文件 | 适用系统 |
 | --- | --- |
-| `luci-app-wechatpush-pro_1.2.8-r1_all.ipk` | OpenWrt 19.07 – 24.10（opkg） |
-| `luci-app-wechatpush-pro-1.2.8-r1.apk` | OpenWrt 25.12+（apk） |
-| `luci-i18n-wechatpush-pro-zh-cn_1.2.8-r1_all.ipk` / `.apk` | 简体中文语言包 |
-| `luci-i18n-wechatpush-pro-zh-tw_1.2.8-r1_all.ipk` / `.apk` | 繁體中文語言包 |
+| `luci-app-wechatpush-pro_1.2.9-r1_all.ipk` | OpenWrt 19.07 – 24.10（opkg） |
+| `luci-app-wechatpush-pro-1.2.9-r1.apk` | OpenWrt 25.12+（apk） |
+| `luci-i18n-wechatpush-pro-zh-cn_1.2.9-r1_all.ipk` / `.apk` | 简体中文语言包 |
+| `luci-i18n-wechatpush-pro-zh-tw_1.2.9-r1_all.ipk` / `.apk` | 繁體中文語言包 |
 
 ```sh
 # opkg
 opkg update
-opkg install luci-app-wechatpush-pro_1.2.8-r1_all.ipk
-opkg install luci-i18n-wechatpush-pro-zh-cn_1.2.8-r1_all.ipk   # 简体（按需）
-opkg install luci-i18n-wechatpush-pro-zh-tw_1.2.8-r1_all.ipk   # 繁体（按需）
+opkg install luci-app-wechatpush-pro_1.2.9-r1_all.ipk
+opkg install luci-i18n-wechatpush-pro-zh-cn_1.2.9-r1_all.ipk   # 简体（按需）
+opkg install luci-i18n-wechatpush-pro-zh-tw_1.2.9-r1_all.ipk   # 繁体（按需）
 
 # apk
-apk add --allow-untrusted luci-app-wechatpush-pro-1.2.8-r1.apk
-apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-cn-1.2.8-r1.apk  # 简体（按需）
-apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-tw-1.2.8-r1.apk  # 繁体（按需）
+apk add --allow-untrusted luci-app-wechatpush-pro-1.2.9-r1.apk
+apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-cn-1.2.9-r1.apk  # 简体（按需）
+apk add --allow-untrusted luci-i18n-wechatpush-pro-zh-tw-1.2.9-r1.apk  # 繁体（按需）
 ```
 
 基础依赖：`iputils-arping`、`curl`、`jq`、`bash`、`luci-lua-runtime`。
@@ -81,12 +81,10 @@ apk del luci-app-wechatpush luci-i18n-wechatpush-zh-cn luci-i18n-wechatpush-zh-t
 - 需要安装并运行 `luci-app-ctstat`。
 - 工作在 conntrack / nftables 上，不创建 iptables 规则，可与 firewall4 共存。
 - 在线设备页表格按客户端显示“总下载”“总上传”和“总流量”（下载 + 上传）；定时推送的设备列表中“总流量”同样是两者之和。
-- 数据取自 ctstat 的累计值；wechatpush-pro 额外维护本地持久化基线：设备断线不清零、重连后继续累计，ctstat 重启或 reset 归零后也会从基线接续，不会清零。
+- 数据直接取自 ctstat 的累计值，显示完全以 ctstat 为准；ctstat 重启或执行 reset 后会重新计数。
 - ctstat 将无 MAC 的客户端以 IP 作为键，插件同时按 MAC / IP 匹配，避免设备页丢失流量列。
 
 专属设置：**ctstat RPC 超时（秒）**（默认 5，范围 1–30）。路由器较慢时可增大；调用失败时保留上一份成功快照，不会把流量清零。
-
-> 说明：流量基线保存在 `/usr/share/wechatpush-pro/usage_ctstat.db`（持久化，不随 `/tmp` 清理或固件重启丢失）。只有开启“每天零点重置流量数据”时才会连同基线一起清除。
 
 ### wrtbwmon（原版行为）
 
